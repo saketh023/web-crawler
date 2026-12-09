@@ -5,11 +5,37 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"os"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
+
+// store page content to a file
+func save(link string, content []byte) {
+	u, err := url.Parse(link)
+	if err != nil {
+		log.Fatal(err)
+	}
+	link = u.Host + u.Path
+	// create directories according to the webpage path
+	os.MkdirAll(link, 0777)
+
+	if u.Path == "" {
+		link += "/"
+	}
+
+	if strings.HasSuffix(link, "/") {
+		link += "index.html"
+	}
+
+	fmt.Println("===> Save", link)
+
+	// save file content from the webpage to the file
+	os.WriteFile(link, content, 0777)
+}
 
 func crawl(link string) {
 	client := &http.Client{}
@@ -28,7 +54,7 @@ func crawl(link string) {
 	bodyByte, err := io.ReadAll(resp.Body)
 
 	body := string(bodyByte)
-	fmt.Println("==================> ", link)
+	save(link, bodyByte)
 
 	doc, err := html.Parse(strings.NewReader(body))
 	if err != nil {
@@ -41,8 +67,8 @@ func crawl(link string) {
 					subLink := a.Val
 
 					if !strings.HasPrefix(subLink, "#") &&
-					   !strings.HasPrefix(subLink, "/") &&
-					   !strings.HasPrefix(subLink, "https"){
+						!strings.HasPrefix(subLink, "/") &&
+						!strings.HasPrefix(subLink, "https") {
 						crawl(link + "/" + subLink)
 					}
 					break
@@ -50,8 +76,6 @@ func crawl(link string) {
 			}
 		}
 	}
-
-	// fmt.Println(string(body))
 }
 
 func main() {
@@ -59,5 +83,5 @@ func main() {
 	// if err != nil {
 	// 	// handle error
 	// }
-	crawl("https://wingram.org")
+	crawl("https://example.com")
 }
