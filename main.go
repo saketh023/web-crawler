@@ -5,9 +5,13 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
-func crawl(link string){
+func crawl(link string) {
 	client := &http.Client{}
 
 	req, err := http.NewRequest("GET", link, nil)
@@ -16,14 +20,38 @@ func crawl(link string){
 	}
 	req.Header.Add("User-Agent", `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`)
 	resp, err := client.Do(req)
-	if err != nil{
+	if err != nil {
 		log.Fatal(err)
 	}
 
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	bodyByte, err := io.ReadAll(resp.Body)
 
-	fmt.Println(string(body))
+	body := string(bodyByte)
+	fmt.Println("==================> ", link)
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		log.Fatal(err)
+	}
+	for n := range doc.Descendants() {
+		if n.Type == html.ElementNode && n.DataAtom == atom.A {
+			for _, a := range n.Attr {
+				if a.Key == "href" {
+					subLink := a.Val
+
+					if !strings.HasPrefix(subLink, "#") &&
+					   !strings.HasPrefix(subLink, "/") &&
+					   !strings.HasPrefix(subLink, "https"){
+						crawl(link + "/" + subLink)
+					}
+					break
+				}
+			}
+		}
+	}
+
+	// fmt.Println(string(body))
 }
 
 func main() {
@@ -31,5 +59,5 @@ func main() {
 	// if err != nil {
 	// 	// handle error
 	// }
-	crawl("https://lite.duckduckgo.com/lite/?q=hello")
+	crawl("https://wingram.org")
 }
